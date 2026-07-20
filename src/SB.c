@@ -45,15 +45,49 @@ char *rounds[2][16] =
     {"w1", "w2", "w3", "w4", "wq", "ws", "wf", "gf", "br", "l1", "l2", "l3", "l4", "lq", "ls", "lf"}
 };
 
+// Returns 1 if the file exists and is readable, 0 otherwise.
+static int fileExists(const char *filename)
+{
+    FILE *file = fopen(filename, "r");
+    if (file == NULL)
+    {
+        return 0;
+    }
+    fclose(file);
+    return 1;
+}
+
+// Reads an integer score from a file, returning 0 if it is missing or empty.
+static int readScore(const char *filename)
+{
+    FILE *file = fopen(filename, "r");
+    if (file == NULL)
+    {
+        return 0;
+    }
+    int score = 0;
+    if (fscanf(file, "%d", &score) != 1)
+    {
+        score = 0;
+    }
+    fclose(file);
+    return score;
+}
+
 void init()
 {
     printf("\nUMBC Smash Club Scoreboard Editor\n");
-    // Setup all text files
-    overwriteFile(PLAYER_1, "Player 1");
-    overwriteFile(PLAYER_2, "Player 2");
-    overwriteFile(ROUND, W1);
-    updateScore(1, 0);
-    updateScore(2, 0);
+    // Only write defaults for files that don't already exist, so an
+    // in-progress scoreboard survives restarting the editor. Existing
+    // scores are loaded back into the globals used by p1i/p2i.
+    if (!fileExists(PLAYER_1)) overwriteFile(PLAYER_1, "Player 1");
+    if (!fileExists(PLAYER_2)) overwriteFile(PLAYER_2, "Player 2");
+    if (!fileExists(ROUND))    overwriteFile(ROUND, W1);
+
+    if (fileExists(PLAYER_1_SCORE)) p1score = readScore(PLAYER_1_SCORE);
+    else                            updateScore(1, 0);
+    if (fileExists(PLAYER_2_SCORE)) p2score = readScore(PLAYER_2_SCORE);
+    else                            updateScore(2, 0);
 
     mainLoop();
 }
@@ -65,9 +99,14 @@ void mainLoop()
     {
         printf("> ");
         char input[80];
-        scanf("%[^\n]s", input);
+        if (fgets(input, sizeof(input), stdin) == NULL)
+        {
+            // EOF or read error: exit the loop cleanly
+            break;
+        }
+        // Strip the trailing newline left by fgets
+        input[strcspn(input, "\n")] = '\0';
         quitCommand = getCommand(input);
-        fflush(stdin);
     }
 }
 
@@ -75,9 +114,21 @@ int getCommand(char *input)
 {
     char *command;
     char *subcommand;
+    // strchr returns a pointer to the first space, or NULL if there is none.
+    // Only advance past it (to the argument) when a space actually exists,
+    // otherwise leave subcommand as NULL so the "missing argument" checks work.
     subcommand = strchr(input, ' ');
-    subcommand++; // Since strchr returns a pointer to the specified character, add one to subcommand to have it point to the first character of the su
+    if (subcommand != NULL)
+    {
+        subcommand++;
+    }
     command = strtok(input, delim);
+
+    // Empty input (e.g. a blank line) has no command to dispatch.
+    if (command == NULL)
+    {
+        return 0;
+    }
 
     // Is there a better way to do this instead of a ton of if statements?
     if (strcmp(command, "help") == 0)
@@ -170,7 +221,7 @@ int getCommand(char *input)
     }
     else
     {
-        printf("Invalid command.");
+        printf("Invalid command.\n");
     }
 
     return 0;
@@ -178,17 +229,22 @@ int getCommand(char *input)
 
 void overwriteFile(char *filename, char *content)
 {
-    //int size = strlen(content);
     FILE *file;
-    file = fopen(filename, "w+");
+    file = fopen(filename, "w");
+    if (file == NULL)
+    {
+        printf("Error: Could not open file %s for writing.\n", filename);
+        return;
+    }
     fwrite(content, sizeof(char), strlen(content), file);
     fclose(file);
 }
 
 void updateScore(int player, int score)
 {
-    char strscore[2];
-    strscore[0] = score + 0x30;
+    // Enough room for any int (up to 11 digits + sign) plus the null terminator.
+    char strscore[12];
+    snprintf(strscore, sizeof(strscore), "%d", score);
     if (player == 1)
     {
         p1score = score;

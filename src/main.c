@@ -33,7 +33,7 @@
 
 int main(int argc, const char *argv[])
 {
-    printf("\nLaunched successfully!");
+    printf("\nLaunched successfully!\n");
 
     init();
 

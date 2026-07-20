@@ -1,3 +1,13 @@
+# Build output
+/sbedit
+
+# Generated scoreboard files
+Player1.txt
+Player2.txt
+Player1Score.txt
+Player2Score.txt
+Round.txt
+
 # Prerequisites
 *.d
 
