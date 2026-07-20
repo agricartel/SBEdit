@@ -45,15 +45,49 @@ char *rounds[2][16] =
     {"w1", "w2", "w3", "w4", "wq", "ws", "wf", "gf", "br", "l1", "l2", "l3", "l4", "lq", "ls", "lf"}
 };
 
+// Returns 1 if the file exists and is readable, 0 otherwise.
+static int fileExists(const char *filename)
+{
+    FILE *file = fopen(filename, "r");
+    if (file == NULL)
+    {
+        return 0;
+    }
+    fclose(file);
+    return 1;
+}
+
+// Reads an integer score from a file, returning 0 if it is missing or empty.
+static int readScore(const char *filename)
+{
+    FILE *file = fopen(filename, "r");
+    if (file == NULL)
+    {
+        return 0;
+    }
+    int score = 0;
+    if (fscanf(file, "%d", &score) != 1)
+    {
+        score = 0;
+    }
+    fclose(file);
+    return score;
+}
+
 void init()
 {
     printf("\nUMBC Smash Club Scoreboard Editor\n");
-    // Setup all text files
-    overwriteFile(PLAYER_1, "Player 1");
-    overwriteFile(PLAYER_2, "Player 2");
-    overwriteFile(ROUND, W1);
-    updateScore(1, 0);
-    updateScore(2, 0);
+    // Only write defaults for files that don't already exist, so an
+    // in-progress scoreboard survives restarting the editor. Existing
+    // scores are loaded back into the globals used by p1i/p2i.
+    if (!fileExists(PLAYER_1)) overwriteFile(PLAYER_1, "Player 1");
+    if (!fileExists(PLAYER_2)) overwriteFile(PLAYER_2, "Player 2");
+    if (!fileExists(ROUND))    overwriteFile(ROUND, W1);
+
+    if (fileExists(PLAYER_1_SCORE)) p1score = readScore(PLAYER_1_SCORE);
+    else                            updateScore(1, 0);
+    if (fileExists(PLAYER_2_SCORE)) p2score = readScore(PLAYER_2_SCORE);
+    else                            updateScore(2, 0);
 
     mainLoop();
 }
@@ -187,7 +221,7 @@ int getCommand(char *input)
     }
     else
     {
-        printf("Invalid command.");
+        printf("Invalid command.\n");
     }
 
     return 0;
