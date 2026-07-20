@@ -65,9 +65,14 @@ void mainLoop()
     {
         printf("> ");
         char input[80];
-        scanf("%[^\n]s", input);
+        if (fgets(input, sizeof(input), stdin) == NULL)
+        {
+            // EOF or read error: exit the loop cleanly
+            break;
+        }
+        // Strip the trailing newline left by fgets
+        input[strcspn(input, "\n")] = '\0';
         quitCommand = getCommand(input);
-        fflush(stdin);
     }
 }
 
@@ -75,9 +80,21 @@ int getCommand(char *input)
 {
     char *command;
     char *subcommand;
+    // strchr returns a pointer to the first space, or NULL if there is none.
+    // Only advance past it (to the argument) when a space actually exists,
+    // otherwise leave subcommand as NULL so the "missing argument" checks work.
     subcommand = strchr(input, ' ');
-    subcommand++; // Since strchr returns a pointer to the specified character, add one to subcommand to have it point to the first character of the su
+    if (subcommand != NULL)
+    {
+        subcommand++;
+    }
     command = strtok(input, delim);
+
+    // Empty input (e.g. a blank line) has no command to dispatch.
+    if (command == NULL)
+    {
+        return 0;
+    }
 
     // Is there a better way to do this instead of a ton of if statements?
     if (strcmp(command, "help") == 0)
@@ -178,17 +195,22 @@ int getCommand(char *input)
 
 void overwriteFile(char *filename, char *content)
 {
-    //int size = strlen(content);
     FILE *file;
-    file = fopen(filename, "w+");
+    file = fopen(filename, "w");
+    if (file == NULL)
+    {
+        printf("Error: Could not open file %s for writing.\n", filename);
+        return;
+    }
     fwrite(content, sizeof(char), strlen(content), file);
     fclose(file);
 }
 
 void updateScore(int player, int score)
 {
-    char strscore[2];
-    strscore[0] = score + 0x30;
+    // Enough room for any int (up to 11 digits + sign) plus the null terminator.
+    char strscore[12];
+    snprintf(strscore, sizeof(strscore), "%d", score);
     if (player == 1)
     {
         p1score = score;
